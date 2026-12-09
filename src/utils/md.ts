@@ -133,6 +133,7 @@ export const image = async (
   alt: string,
   href: string,
   convertToBase64: boolean = false,
+  timeoutMs: number = 30000,
 ): Promise<string> => {
   // In case the user does not want to convert the images to Base64
   // or the image is already base64
@@ -149,7 +150,8 @@ export const image = async (
     return `![${alt}](${href})`;
   } else {
     // Otherwise, download the image and convert it to base64
-    const res = await fetch(href);
+    // without a timeout a stalled image host hangs the whole conversion
+    const res = await fetch(href, { timeout: timeoutMs });
     const buf = await res.arrayBuffer();
 
     const base64 = Buffer.from(buf).toString("base64");
