@@ -1,3 +1,5 @@
+import http from "http";
+import { AddressInfo } from "net";
 import {
   callout,
   table,
@@ -138,6 +140,24 @@ describe("Image", () => {
     expect(image_markdown).toMatch(
       `![simple text](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAAQ4CAYAAADo08FDAAAgAElEQVR4Aby9O5OlW5r`
     );
+  });
+});
+
+describe("Image download timeout", () => {
+  test("rejects instead of hanging when the image host never answers", async () => {
+    const server = http.createServer(() => {
+      // accept the request and never respond
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      await expect(
+        image("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
+      ).rejects.toThrow(/timeout/i);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 });
 
