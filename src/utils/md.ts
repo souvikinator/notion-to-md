@@ -129,6 +129,33 @@ export const todo = (text: string, checked: boolean) => {
   return checked ? `- [x] ${text}` : `- [ ] ${text}`;
 };
 
+// One deadline for the whole download. node-fetch's own `timeout` option misses
+// a response that stalls right after `Content-Encoding: deflate` headers.
+const download = async (
+  href: string,
+  timeoutMs: number,
+): Promise<ArrayBuffer> => {
+  // AbortController is global from Node 15; older versions still reject below
+  const controller =
+    typeof AbortController === "undefined" ? undefined : new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`network timeout at: ${href}`));
+      controller?.abort();
+    }, timeoutMs);
+  });
+  const body = async () => {
+    const res = await fetch(href, { signal: controller?.signal });
+    return res.arrayBuffer();
+  };
+  try {
+    return await Promise.race([body(), deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 export const image = async (
   alt: string,
   href: string,
@@ -150,9 +177,7 @@ export const image = async (
     return `![${alt}](${href})`;
   } else {
     // Otherwise, download the image and convert it to base64
-    // without a timeout a stalled image host hangs the whole conversion
-    const res = await fetch(href, { timeout: timeoutMs });
-    const buf = await res.arrayBuffer();
+    const buf = await download(href, timeoutMs);
 
     const base64 = Buffer.from(buf).toString("base64");
 

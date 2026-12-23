@@ -1,5 +1,5 @@
 import http from "http";
-import { AddressInfo } from "net";
+import { AddressInfo, Socket } from "net";
 import {
   callout,
   table,
@@ -144,19 +144,39 @@ describe("Image", () => {
 });
 
 describe("Image download timeout", () => {
-  test("rejects instead of hanging when the image host never answers", async () => {
-    const server = http.createServer(() => {
-      // accept the request and never respond
-    });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const stalls: Array<[string, http.RequestListener]> = [
+    ["never answers", () => {}],
+    [
+      "stalls after deflate headers",
+      (_req, res) => {
+        res.writeHead(200, { "Content-Encoding": "deflate" });
+        res.flushHeaders();
+      },
+    ],
+    [
+      "stalls in the middle of the body",
+      (_req, res) => {
+        res.writeHead(200, { "Content-Length": "100" });
+        res.write("partial");
+      },
+    ],
+  ];
+
+  test.each(stalls)("rejects when the image host %s", async (_name, handler) => {
+    const server = http.createServer(handler);
+    const sockets = new Set<Socket>();
+    server.on("connection", (socket) => sockets.add(socket));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const { port } = server.address() as AddressInfo;
     try {
       await expect(
         image("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
       ).rejects.toThrow(/timeout/i);
     } finally {
-      server.closeAllConnections();
-      server.close();
+      sockets.forEach((socket) => socket.destroy());
+      await new Promise((resolve) => server.close(resolve));
     }
   });
 });
