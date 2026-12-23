@@ -186,12 +186,17 @@ describe("Image download timeout without a global AbortController", () => {
     globalThis,
     "AbortController"
   );
+  let isolatedImage: typeof image;
   beforeAll(() => {
     // Node 12 has no global AbortController
     Object.defineProperty(globalThis, "AbortController", {
       value: undefined,
       configurable: true,
       writable: true,
+    });
+    // load ./md again, so it initializes without the global too
+    jest.isolateModules(() => {
+      isolatedImage = require("./md").image;
     });
   });
   afterAll(() => {
@@ -221,7 +226,7 @@ describe("Image download timeout without a global AbortController", () => {
     });
     try {
       await expect(
-        image("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
+        isolatedImage("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
       ).rejects.toThrow(/timeout/i);
       expect(await Promise.race([closed, stillOpen])).toBe("closed");
     } finally {
