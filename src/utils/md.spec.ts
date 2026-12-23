@@ -181,6 +181,57 @@ describe("Image download timeout", () => {
   });
 });
 
+describe("Image download timeout without a global AbortController", () => {
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "AbortController"
+  );
+  beforeAll(() => {
+    // Node 12 has no global AbortController
+    Object.defineProperty(globalThis, "AbortController", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+  });
+  afterAll(() => {
+    if (original) {
+      Object.defineProperty(globalThis, "AbortController", original);
+    } else {
+      delete (globalThis as any).AbortController;
+    }
+  });
+
+  test("closes the connection when the download times out", async () => {
+    const server = http.createServer(() => {});
+    const sockets = new Set<Socket>();
+    const closed = new Promise<string>((resolve) =>
+      server.on("connection", (socket) => {
+        sockets.add(socket);
+        socket.on("close", () => resolve("closed"));
+      })
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+    let timer: NodeJS.Timeout | undefined;
+    const stillOpen = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve("still open"), 1000);
+    });
+    try {
+      await expect(
+        image("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
+      ).rejects.toThrow(/timeout/i);
+      expect(await Promise.race([closed, stillOpen])).toBe("closed");
+    } finally {
+      if (timer) clearTimeout(timer);
+      sockets.forEach((socket) => socket.destroy());
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
 describe("Toggle", () => {
   const noSpaces = (text: string) => text.replace(/\s+/g, "");
   test("displays content if toggle title is empty", () => {

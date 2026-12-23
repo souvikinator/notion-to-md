@@ -1,6 +1,7 @@
 import { CalloutIcon } from "../types";
 import markdownTable from "markdown-table";
 
+import AbortController from "abort-controller";
 import fetch from "node-fetch";
 
 const longestBacktickRun = (text: string): number => {
@@ -135,18 +136,19 @@ const download = async (
   href: string,
   timeoutMs: number,
 ): Promise<ArrayBuffer> => {
-  // AbortController is global from Node 15; older versions still reject below
-  const controller =
-    typeof AbortController === "undefined" ? undefined : new AbortController();
+  // imported, since AbortController is only global from Node 15
+  const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       reject(new Error(`network timeout at: ${href}`));
-      controller?.abort();
+      controller.abort();
     }, timeoutMs);
   });
   const body = async () => {
-    const res = await fetch(href, { signal: controller?.signal });
+    // the package's AbortSignal type lacks the newer `reason` fields
+    const signal = controller.signal as AbortSignal;
+    const res = await fetch(href, { signal });
     return res.arrayBuffer();
   };
   try {
