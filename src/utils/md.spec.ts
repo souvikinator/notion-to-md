@@ -1,3 +1,5 @@
+import http from "http";
+import { AddressInfo, Socket } from "net";
 import {
   callout,
   table,
@@ -138,6 +140,100 @@ describe("Image", () => {
     expect(image_markdown).toMatch(
       `![simple text](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAAQ4CAYAAADo08FDAAAgAElEQVR4Aby9O5OlW5r`
     );
+  });
+});
+
+describe("Image download timeout", () => {
+  const stalls: Array<[string, http.RequestListener]> = [
+    ["never answers", () => {}],
+    [
+      "stalls after deflate headers",
+      (_req, res) => {
+        res.writeHead(200, { "Content-Encoding": "deflate" });
+        res.flushHeaders();
+      },
+    ],
+    [
+      "stalls in the middle of the body",
+      (_req, res) => {
+        res.writeHead(200, { "Content-Length": "100" });
+        res.write("partial");
+      },
+    ],
+  ];
+
+  test.each(stalls)("rejects when the image host %s", async (_name, handler) => {
+    const server = http.createServer(handler);
+    const sockets = new Set<Socket>();
+    server.on("connection", (socket) => sockets.add(socket));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+    try {
+      await expect(
+        image("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
+      ).rejects.toThrow(/timeout/i);
+    } finally {
+      sockets.forEach((socket) => socket.destroy());
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});
+
+describe("Image download timeout without a global AbortController", () => {
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "AbortController"
+  );
+  let isolatedImage: typeof image;
+  beforeAll(() => {
+    // Node 12 has no global AbortController
+    Object.defineProperty(globalThis, "AbortController", {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    });
+    // load ./md again, so it initializes without the global too
+    jest.isolateModules(() => {
+      isolatedImage = require("./md").image;
+    });
+  });
+  afterAll(() => {
+    if (original) {
+      Object.defineProperty(globalThis, "AbortController", original);
+    } else {
+      delete (globalThis as any).AbortController;
+    }
+  });
+
+  test("closes the connection when the download times out", async () => {
+    const server = http.createServer(() => {});
+    const sockets = new Set<Socket>();
+    const closed = new Promise<string>((resolve) =>
+      server.on("connection", (socket) => {
+        sockets.add(socket);
+        socket.on("close", () => resolve("closed"));
+      })
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+    let timer: NodeJS.Timeout | undefined;
+    const stillOpen = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve("still open"), 1000);
+    });
+    try {
+      await expect(
+        isolatedImage("stalled", `http://127.0.0.1:${port}/img.png`, true, 200)
+      ).rejects.toThrow(/timeout/i);
+      expect(await Promise.race([closed, stillOpen])).toBe("closed");
+    } finally {
+      if (timer) clearTimeout(timer);
+      sockets.forEach((socket) => socket.destroy());
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });
 
