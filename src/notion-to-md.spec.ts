@@ -340,3 +340,95 @@ describe("Emphasis next to other text (issue #174)", () => {
     expect(await convert(...richText)).toBe(expected);
   });
 });
+
+describe("table blocks (issue #172)", () => {
+  const rt = (content: string) => ({
+    type: "text",
+    text: { content, link: null },
+    plain_text: content,
+    href: null,
+    annotations: {
+      bold: false, italic: false, strikethrough: false,
+      underline: false, code: false, color: "default",
+    },
+  });
+  const row = (id: string, ...cells: string[]) =>
+    ({
+      object: "block", id, type: "table_row", has_children: false,
+      table_row: { cells: cells.map((c) => [rt(c)]) },
+    } as any);
+  const tableBlock = (has_column_header?: boolean) =>
+    ({
+      object: "block",
+      id: "tbl1",
+      type: "table",
+      has_children: true,
+      table: {
+        table_width: 2,
+        ...(has_column_header === undefined ? {} : { has_column_header }),
+        has_row_header: false,
+      },
+    } as any);
+  const n2mWithRows = (...rows: any[]) => {
+    const client = {
+      blocks: {
+        children: {
+          list: jest.fn().mockResolvedValue({
+            results: rows,
+            has_more: false,
+            next_cursor: null,
+          }),
+        },
+      },
+    };
+    return new NotionToMarkdown({ notionClient: client as any });
+  };
+
+  test("has_column_header: false prepends a blank header row and keeps data rows in body", async () => {
+    const n2m = n2mWithRows(row("r1", "apple", "2/10"), row("r2", "orange", "10/10"));
+    const md = await n2m.blockToMarkdown(tableBlock(false));
+    expect(md).toBe(
+      [
+        "|        |       |",
+        "| ------ | ----- |",
+        "| apple  | 2/10  |",
+        "| orange | 10/10 |",
+      ].join("\n")
+    );
+  });
+
+  test("has_column_header: true keeps first row as header (existing behavior)", async () => {
+    const n2m = n2mWithRows(row("r1", "name", "score"), row("r2", "apple", "2/10"));
+    const md = await n2m.blockToMarkdown(tableBlock(true));
+    expect(md).toBe(
+      [
+        "| name  | score |",
+        "| ----- | ----- |",
+        "| apple | 2/10  |",
+      ].join("\n")
+    );
+  });
+
+  test("omitted/undefined has_column_header preserves backward-compatible behavior", async () => {
+    const n2m = n2mWithRows(row("r1", "name", "score"), row("r2", "apple", "2/10"));
+    const md = await n2m.blockToMarkdown(tableBlock(undefined));
+    expect(md).toBe(
+      [
+        "| name  | score |",
+        "| ----- | ----- |",
+        "| apple | 2/10  |",
+      ].join("\n")
+    );
+  });
+
+  test("has_column_header: false with empty table rows does not crash and returns clean output", async () => {
+    const n2m = n2mWithRows();
+    const md = await n2m.blockToMarkdown(tableBlock(false));
+    expect(md).toBe(
+      [
+        "|   |   |",
+        "| - | - |",
+      ].join("\n")
+    );
+  });
+});

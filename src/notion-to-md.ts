@@ -434,8 +434,8 @@ export class NotionToMarkdown {
           const tableRows = await getBlockChildren(this.notionClient, id, 100);
           let rowsPromise = tableRows?.map(async (row) => {
             const { type } = row as any;
-            if (type !== 'table_row') return
-            const cells = (row as any).table_row["cells"];
+            if (type !== "table_row") return;
+            const cells = (row as any).table_row?.cells ?? [];
 
             /**
              * this is more like a hack since matching the type text was
@@ -450,10 +450,28 @@ export class NotionToMarkdown {
                 } as ListBlockChildrenResponseResult),
             );
 
-            const cellStringArr = (await Promise.all(cellStringPromise)).map((s) => s.replace(/\n/g, '<br>'));
-            tableArr.push(cellStringArr);
+            const cellStringArr = (await Promise.all(cellStringPromise)).map((s) =>
+              (s as string).replace(/\n/g, "<br>"),
+            );
+            return cellStringArr;
           });
-          await Promise.all(rowsPromise || []);
+          const rows = await Promise.all(rowsPromise || []);
+          for (const row of rows) {
+            if (row) tableArr.push(row);
+          }
+        }
+
+        if (
+          "table" in block &&
+          (block as any).table?.has_column_header === false
+        ) {
+          const columnCount =
+            tableArr.length > 0
+              ? tableArr[0].length
+              : ((block as any).table?.table_width ?? 0);
+          if (columnCount > 0) {
+            tableArr.unshift(Array(columnCount).fill(""));
+          }
         }
         return md.table(tableArr);
       }
