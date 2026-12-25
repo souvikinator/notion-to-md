@@ -1,6 +1,7 @@
 import { CalloutIcon } from "../types";
 import markdownTable from "markdown-table";
 
+import AbortController from "abort-controller";
 import fetch from "node-fetch";
 
 const longestBacktickRun = (text: string): number => {
@@ -129,10 +130,39 @@ export const todo = (text: string, checked: boolean) => {
   return checked ? `- [x] ${text}` : `- [ ] ${text}`;
 };
 
+// One deadline for the whole download. node-fetch's own `timeout` option misses
+// a response that stalls right after `Content-Encoding: deflate` headers.
+const download = async (
+  href: string,
+  timeoutMs: number,
+): Promise<ArrayBuffer> => {
+  // imported, since AbortController is only global from Node 15
+  const controller = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`network timeout at: ${href}`));
+      controller.abort();
+    }, timeoutMs);
+  });
+  const body = async () => {
+    // the package's AbortSignal type lacks the newer `reason` fields
+    const signal = controller.signal as AbortSignal;
+    const res = await fetch(href, { signal });
+    return res.arrayBuffer();
+  };
+  try {
+    return await Promise.race([body(), deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 export const image = async (
   alt: string,
   href: string,
   convertToBase64: boolean = false,
+  timeoutMs: number = 30000,
 ): Promise<string> => {
   // In case the user does not want to convert the images to Base64
   // or the image is already base64
@@ -149,8 +179,7 @@ export const image = async (
     return `![${alt}](${href})`;
   } else {
     // Otherwise, download the image and convert it to base64
-    const res = await fetch(href);
-    const buf = await res.arrayBuffer();
+    const buf = await download(href, timeoutMs);
 
     const base64 = Buffer.from(buf).toString("base64");
 
