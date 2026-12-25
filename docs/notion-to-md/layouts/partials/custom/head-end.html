@@ -1,0 +1,16 @@
+{{- /* Runs before the page is drawn, so a banner that was closed before never flashes. */ -}}
+<script>
+  if (localStorage.getItem("fusen-banner") === "closed") document.documentElement.classList.add("fusen-banner-closed");
+</script>
+<style>
+  .fusen-banner { display: flex; align-items: center; justify-content: center; position: relative; padding: 9px 48px; background: #111318; color: #eceef1; font-size: 14px; line-height: 1.4; text-align: center; }
+  .fusen-banner a { color: inherit; }
+  .fusen-banner a:hover b { text-decoration: underline; }
+  .fusen-banner svg { display: inline; height: .8em; width: .8em; margin-right: .3em; vertical-align: -.02em; fill: #f0502d; }
+  .fusen-banner button { position: absolute; right: 8px; top: 50%; width: 32px; height: 32px; transform: translateY(-50%); border-radius: 6px; color: #9ba2ad; font-size: 20px; line-height: 1; }
+  .fusen-banner button:hover { background: #2c3037; color: #eceef1; }
+  .fusen-banner-closed .fusen-banner { display: none; }
+  /* The open phone menu covers the page from the top, so the banner makes room for it. */
+  body:has(.hamburger-menu svg.open) .fusen-banner { display: none; }
+  @media print { .fusen-banner { display: none; } }
+</style>
