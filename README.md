@@ -41,7 +41,7 @@
 <a href="https://getfusen.dev/?utm_source=github.com&utm_medium=readme&utm_campaign=notion-to-md">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/images/fusen-dark.png">
-    <img src=".github/images/fusen-light.png" alt="fusen: comment on the pages your coding agent writes. It fixes the file. By the maker of notion-to-md." width="728">
+    <img src=".github/images/fusen-light.png" alt="fusen: collaborative comment layer for your agent (Claude artifact alternative)" width="728">
   </picture>
 </a>
 
