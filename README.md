@@ -38,6 +38,13 @@
 </p>
 
 ## Sponsored
+<a href="https://getfusen.dev/?utm_source=github.com&utm_medium=readme&utm_campaign=notion-to-md">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/images/fusen-dark.png">
+    <img src=".github/images/fusen-light.png" alt="fusen: comment on the pages your coding agent writes. It fixes the file. By the maker of notion-to-md." width="728">
+  </picture>
+</a>
+
 [![Sponsored by GitAds](https://gitads.dev/v1/ad-serve?source=souvikinator/notion-to-md@github)](https://gitads.dev/v1/ad-track?source=souvikinator/notion-to-md@github)
 
 > [!NOTE]
