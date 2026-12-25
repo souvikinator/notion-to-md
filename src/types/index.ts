@@ -63,6 +63,7 @@ export type ConfigurationOptions = {
   convertImagesToBase64?: boolean;
   parseChildPages?: boolean;
   escapeMarkdown?: boolean;
+  htmlEmphasisFallback?: boolean;
 };
 export interface NotionToMarkdownOptions {
   notionClient: Client;

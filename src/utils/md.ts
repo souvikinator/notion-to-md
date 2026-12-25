@@ -63,6 +63,31 @@ export const underline = (text: string) => {
   return `<u>${text}</u>`;
 };
 
+/**
+ * Whether emphasis delimiters around `text` are parsed as emphasis, given the
+ * characters just outside them ("" for the start or end of the text).
+ * See https://spec.commonmark.org/0.31.2/#emphasis-and-strong-emphasis
+ */
+export const canUseDelimiters = (
+  text: string,
+  before: string,
+  after: string,
+  delimiter: "*" | "_" | "~",
+): boolean => {
+  // Parsers disagree on whether non-ASCII symbols count as punctuation, so
+  // take the stricter reading on each side.
+  const isBoundary = (char: string) =>
+    char === "" || /^[\s\p{P}$+<=>^`|~]$/u.test(char);
+  const isPunctuation = (char: string) => /^[\p{P}\p{S}]$/u.test(char);
+
+  const chars = Array.from(text);
+  const sideWorks = (outer: string, inner: string) =>
+    isBoundary(outer) || (delimiter !== "_" && !isPunctuation(inner));
+  return (
+    sideWorks(before, chars[0]) && sideWorks(after, chars[chars.length - 1])
+  );
+};
+
 export const link = (text: string, href: string) => {
   return `[${text}](${href})`;
 };

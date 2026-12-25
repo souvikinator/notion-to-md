@@ -31,6 +31,7 @@ export class NotionToMarkdown {
       convertImagesToBase64: false,
       parseChildPages: true,
       escapeMarkdown: false,
+      htmlEmphasisFallback: false,
     };
     this.config = { ...defaultConfig, ...options.config };
     this.customTransformers = {};
@@ -481,7 +482,7 @@ export class NotionToMarkdown {
         // In this case typescript is not able to index the types properly, hence ignoring the error
         // @ts-ignore
         let blockContent = block[type].text || block[type].rich_text || [];
-        blockContent.map((content: Text | Equation) => {
+        blockContent.map((content: Text | Equation, index: number) => {
           if (content.type === "equation") {
             parsedData += md.inlineEquation(content.equation.expression);
             return;
@@ -496,7 +497,22 @@ export class NotionToMarkdown {
               : md.escapeMarkdown
             : undefined;
 
-          plain_text = this.annotatePlainText(plain_text, annotations, escape);
+          // the characters that will surround this text in the output
+          const surroundings = !this.config.htmlEmphasisFallback
+            ? undefined
+            : content["href"]
+              ? { before: "[", after: "]" }
+              : {
+                  before: Array.from(parsedData).pop() ?? "",
+                  after: this.firstCharacter(blockContent.slice(index + 1)),
+                };
+
+          plain_text = this.annotatePlainText(
+            plain_text,
+            annotations,
+            escape,
+            surroundings,
+          );
 
           if (
             escape === md.escapeMarkdown &&
@@ -601,9 +617,29 @@ export class NotionToMarkdown {
   }
 
   /**
+   * First character the given rich text will produce in the output. Any
+   * punctuation stands in for the syntax of equations, links and annotations
+   */
+  private firstCharacter(richText: (Text | Equation)[]): string {
+    const next = richText.find(
+      (item) => item.type === "equation" || item.plain_text,
+    );
+    if (!next) return "";
+    if (next.type === "equation") return "$";
+    if (next.href) return "[";
+
+    const [first] = Array.from(next.plain_text);
+    const { bold, italic, strikethrough, underline, code } = next.annotations;
+    const annotated = bold || italic || strikethrough || underline || code;
+    return annotated && first.trim() ? "*" : first;
+  }
+
+  /**
    * Annoate text using provided annotations
    * @param {string} text - String to be annotated
    * @param {Annotations} annotations - Annotation object of a notion block
+   * @param surroundings - Characters right before and after the text. When given,
+   * HTML tags are used where these would stop Markdown delimiters from working
    * @returns {string} - Annotated text
    */
   annotatePlainText(
@@ -613,6 +649,7 @@ export class NotionToMarkdown {
       .escapeMarkdown
       ? md.escapeMarkdown
       : undefined,
+    surroundings?: { before: string; after: string },
   ): string {
     // if text is all spaces, don't annotate
     if (text.match(/^\s*$/)) return text;
@@ -628,10 +665,32 @@ export class NotionToMarkdown {
     if (text !== "") {
       if (annotations.code) text = md.inlineCode(text);
       else if (escape) text = escape(text);
-      if (annotations.bold) text = md.bold(text);
-      if (annotations.italic) text = md.italic(text);
-      if (annotations.strikethrough) text = md.strikethrough(text);
-      if (annotations.underline) text = md.underline(text);
+
+      const { bold, italic, strikethrough, underline } = annotations;
+      const before = leading_space ? " " : surroundings?.before ?? "";
+      const after = trailing_space ? " " : surroundings?.after ?? "";
+      // a tag must not span lines: a blank line or a heading would split it
+      const keepMarkdown = !surroundings || text.includes("\n");
+      // an enclosing annotation always puts punctuation next to the inner one,
+      // so only the outermost delimiters depend on the surroundings
+      const works = (delimiter: "*" | "_" | "~", enclosed: boolean) =>
+        keepMarkdown ||
+        enclosed ||
+        md.canUseDelimiters(text, before, after, delimiter);
+
+      if (bold)
+        text = works("*", italic || strikethrough || underline)
+          ? md.bold(text)
+          : `<strong>${text}</strong>`;
+      if (italic)
+        text = works("_", strikethrough || underline)
+          ? md.italic(text)
+          : `<em>${text}</em>`;
+      if (strikethrough)
+        text = works("~", underline)
+          ? md.strikethrough(text)
+          : `<del>${text}</del>`;
+      if (underline) text = md.underline(text);
     }
 
     return leading_space + text + trailing_space;

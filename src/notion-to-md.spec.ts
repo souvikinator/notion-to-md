@@ -280,3 +280,63 @@ describe("numbered lists from caller-fetched blocks (#166)", () => {
     expect(await n2m.blockToMarkdown(item("c", "Solo"))).toBe("1. Solo");
   });
 });
+
+describe("Emphasis next to other text (issue #174)", () => {
+  const rt = (content: string, ann: Record<string, any> = {}, href: any = null) => ({
+    type: "text",
+    text: { content, link: null },
+    plain_text: content,
+    href,
+    annotations: {
+      bold: false, italic: false, strikethrough: false,
+      underline: false, code: false, color: "default", ...ann,
+    },
+  });
+  const bold = { bold: true };
+  const italic = { italic: true };
+  const strikethrough = { strikethrough: true };
+  const paragraph = (rich_text: any[]) =>
+    ({
+      object: "block", id: "1", type: "paragraph", has_children: false,
+      paragraph: { rich_text, color: "default" },
+    } as any);
+  const convert = (...rich_text: any[]) =>
+    new NotionToMarkdown({
+      notionClient: {} as any,
+      config: { htmlEmphasisFallback: true },
+    }).blockToMarkdown(paragraph(rich_text));
+
+  test("is off by default", async () => {
+    const n2m = new NotionToMarkdown({ notionClient: {} as any });
+    expect(
+      await n2m.blockToMarkdown(paragraph([rt("AI"), rt(":", bold)]))
+    ).toBe("AI**:**");
+    expect(
+      await n2m.blockToMarkdown(paragraph([rt("un"), rt("believ", italic), rt("able")]))
+    ).toBe("un_believ_able");
+  });
+
+  test.each<[string, any[], string]>([
+    ["punctuation after a word", [rt("AI"), rt(":", bold)], "AI<strong>:</strong>"],
+    ["punctuation before a word", [rt("AI:", bold), rt("yes")], "<strong>AI:</strong>yes"],
+    ["CJK punctuation", [rt("\u3042"), rt("\u300c\u3044\u300d", bold), rt("\u3046")], "\u3042<strong>\u300c\u3044\u300d</strong>\u3046"],
+    ["italic inside a word", [rt("un"), rt("believ", italic), rt("able")], "un<em>believ</em>able"],
+    ["strikethrough", [rt("a"), rt("(b)", strikethrough)], "a<del>(b)</del>"],
+    ["nested annotations", [rt("a"), rt("b", { ...bold, ...italic })], "a<em>**b**</em>"],
+    ["bold inline code", [rt("a"), rt("b", { ...bold, code: true })], "a<strong>`b`</strong>"],
+  ])("uses HTML for %s", async (_name, richText, expected) => {
+    expect(await convert(...richText)).toBe(expected);
+  });
+
+  test.each<[string, any[], string]>([
+    ["a whole label", [rt("AI:", bold), rt(" yes")], "**AI:** yes"],
+    ["bold letters inside a word", [rt("N", bold), rt("ational")], "**N**ational"],
+    ["punctuation on both sides", [rt("("), rt("a.", bold), rt(")")], "(**a.**)"],
+    ["spaces inside the bold text", [rt("a"), rt(" b. ", bold), rt("c")], "a **b.** c"],
+    ["linked text", [rt("a"), rt("b.", bold, "https://x.y"), rt("c")], "a[**b.**](https://x.y)c"],
+    ["text spanning several lines", [rt("a\n\nb:", bold), rt("c")], "**a\n\nb:**c"],
+    ["text before a link", [rt("a.", bold), rt("b", {}, "https://x.y")], "**a.**[b](https://x.y)"],
+  ])("keeps Markdown for %s", async (_name, richText, expected) => {
+    expect(await convert(...richText)).toBe(expected);
+  });
+});

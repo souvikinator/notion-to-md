@@ -182,6 +182,25 @@ const n2m = new NotionToMarkdown({
 ...
 ```
 
+## Use HTML where Markdown emphasis can't work
+
+Markdown can't always mark part of a word as bold, italic or strikethrough. For example, `AI` followed by a bold `:` becomes `AI**:**`, which renders with literal asterisks. Enable `htmlEmphasisFallback` to use `<strong>`, `<em>` or `<del>` in those places only, giving `AI<strong>:</strong>`:
+
+```javascript
+...
+
+const n2m = new NotionToMarkdown({ 
+  notionClient: notion,
+    config:{
+     htmlEmphasisFallback:true, // default: false
+  }
+ });
+
+...
+```
+
+> **Note:** Your Markdown renderer must allow raw HTML, otherwise the tags show up as text or are removed. Text that spans several lines keeps the Markdown syntax.
+
 ## converting page to markdown object
 
 **Example notion page:**
