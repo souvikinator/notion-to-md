@@ -1,0 +1,13 @@
+{{- /* Shown on every page until the reader closes it. The browser remembers that, so it stays closed. */ -}}
+<div class="fusen-banner" role="region" aria-label="fusen">
+  <a href="https://getfusen.dev/?utm_source=notionconvert.com&utm_medium=banner&utm_campaign=notion-to-md" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2H22A20 20 0 0 1 2 22V16A8 8 0 0 0 10 8H2Z" /></svg><b>fusen</b>: collaborative comment layer for your agent (Claude artifact alternative)
+  </a>
+  <button type="button" aria-label="Close and don't show again">&times;</button>
+</div>
+<script>
+  document.querySelector(".fusen-banner button").addEventListener("click", () => {
+    localStorage.setItem("fusen-banner", "closed");
+    document.documentElement.classList.add("fusen-banner-closed");
+  });
+</script>
