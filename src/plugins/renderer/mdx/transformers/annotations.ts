@@ -1,27 +1,35 @@
 import { NotionAnnotationType } from '../../../../types/notion';
 import { AnnotationTransformer } from '../../../../types/renderer';
 
+function wrapMarkdown(text: string, marker: string): string {
+  const content = text.trim();
+  if (!content) return text;
+
+  // Keep the original whitespace outside the delimiters, including on nested annotations.
+  return text.replace(content, () => `${marker}${content}${marker}`);
+}
+
 export const annotationTransformers: Partial<
   Record<NotionAnnotationType, AnnotationTransformer>
 > = {
   bold: {
     transform: async ({ text, metadata }) =>
-      !metadata?.html ? ` **${text.trim()}** ` : `<strong>${text}</strong>`,
+      metadata?.html ? `<strong>${text}</strong>` : wrapMarkdown(text, '**'),
   },
 
   italic: {
     transform: async ({ text, metadata }) =>
-      !metadata?.html ? ` *${text.trim()}* ` : `<i>${text}</i>`,
+      metadata?.html ? `<i>${text}</i>` : wrapMarkdown(text, '*'),
   },
 
   strikethrough: {
     transform: async ({ text, metadata }) =>
-      !metadata?.html ? ` ~~${text.trim()}~~ ` : `<strike>${text}</strike>`,
+      metadata?.html ? `<strike>${text}</strike>` : wrapMarkdown(text, '~~'),
   },
 
   code: {
     transform: async ({ text, metadata }) =>
-      metadata?.html ? `<code>${text}</code>` : ` \`${text.trim()}\` `,
+      metadata?.html ? `<code>${text}</code>` : wrapMarkdown(text, '`'),
   },
 
   underline: {
@@ -38,9 +46,7 @@ export const annotationTransformers: Partial<
   },
 
   equation: {
-    transform: async ({ text, metadata }) => {
-      if (!metadata?.html) return ` $${text.trim()}$ `;
-      return `<code>${text}</code>`;
-    },
+    transform: async ({ text, metadata }) =>
+      metadata?.html ? `<code>${text}</code>` : wrapMarkdown(text, '$'),
   },
 };

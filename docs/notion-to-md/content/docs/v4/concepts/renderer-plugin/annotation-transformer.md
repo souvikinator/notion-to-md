@@ -6,6 +6,8 @@ weight: 4
 
 Annotation transformers handle text styling and formatting within blocks. They work at the character level, handling things like bold, italic, code, etc.
 
+The default MDX renderer keeps the original whitespace outside bold, italic, strikethrough, inline code and equation markers. For example, making just the first letter of National bold produces `**N**ational`. Whitespace-only runs pass through without markers. Adjacent inline code spans use `<wbr />` to separate their backticks without adding visible spaces. HTML output keeps whitespace inside the tags.
+
 #### Basic Structure
 
 ```typescript
