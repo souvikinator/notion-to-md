@@ -356,7 +356,14 @@ export abstract class BaseRendererPlugin implements ProcessorChainNode {
       }),
     );
 
-    return results.join('');
+    return this.joinRichText(richText, results);
+  }
+
+  protected joinRichText(
+    richText: NotionRichTextItem[],
+    parts: string[],
+  ): string {
+    return parts.join('');
   }
 
   /**
