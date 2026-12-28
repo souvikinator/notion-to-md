@@ -60,6 +60,27 @@ describe("Markdown Table", () => {
     `.trim()
     );
   });
+
+  test("escapes pipes inside cells", () => {
+    expect(
+      table([
+        ["Field", "Allowed", "Owner"],
+        ["status", "open | closed", "Anna"],
+        ["type", "`string | null`", "Omid"],
+      ]),
+    ).toBe(
+      `
+| Field  | Allowed          | Owner |
+| ------ | ---------------- | ----- |
+| status | open \\| closed   | Anna  |
+| type   | \`string \\| null\` | Omid  |
+`.trim(),
+    );
+  });
+
+  test("does not escape a pipe twice", () => {
+    expect(table([["a"], ["b \\| c"]])).toBe("| a      |\n| ------ |\n| b \\| c |");
+  });
 });
 
 describe("Text Annotations", () => {
