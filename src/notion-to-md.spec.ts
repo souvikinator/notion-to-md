@@ -281,6 +281,62 @@ describe("numbered lists from caller-fetched blocks (#166)", () => {
   });
 });
 
+describe("Callout children (issue #140)", () => {
+  const text = (plain_text: string) => ({ type: "text", plain_text, annotations: {} });
+  const render = async (children: Record<string, unknown[]>) => {
+    const list = async ({ block_id }: { block_id: string }) => ({
+      results: children[block_id] ?? [], has_more: false, next_cursor: null,
+    });
+    const n2m = new NotionToMarkdown({
+      notionClient: { blocks: { children: { list } } } as any,
+    });
+    const callout = {
+      object: "block", id: "callout", type: "callout", has_children: true,
+      callout: { rich_text: [text("Title")], icon: null, color: "default" },
+    };
+    const blocks = await n2m.blocksToMarkdown([callout as any]);
+    return n2m.toMarkdownString(blocks).parent.trim();
+  };
+
+  test("keeps nested lists and multiline equations inside the callout", async () => {
+    const item = (id: string, rich_text: unknown[], has_children = false) => ({
+      object: "block", id, type: "numbered_list_item", has_children,
+      numbered_list_item: { rich_text, color: "default" },
+    });
+    const inline = { type: "equation", equation: { expression: "x" } };
+    const output = await render({
+      callout: [
+        item("first", [text("First "), inline], true),
+        item("second", [text("Second")], true),
+        item("last", [text("Last")]),
+      ],
+      first: [{
+        object: "block", id: "math", type: "equation", has_children: false,
+        equation: { expression: "x = y\ny = z" },
+      }],
+      second: [item("inner", [text("Inner")])],
+    });
+
+    expect(output.split("\n").map((line) => line.trimEnd())).toEqual([
+      "> Title",
+      "> 1. First $x$",
+      ">",
+      ">     $$",
+      ">     x = y",
+      ">     y = z",
+      ">     $$",
+      ">",
+      "> 2. Second",
+      ">     1. Inner",
+      "> 3. Last",
+    ]);
+  });
+
+  test("keeps just the title when no children are returned", async () => {
+    expect(await render({ callout: [] })).toBe("> Title");
+  });
+});
+
 describe("Emphasis next to other text (issue #174)", () => {
   const rt = (content: string, ann: Record<string, any> = {}, href: any = null) => ({
     type: "text",

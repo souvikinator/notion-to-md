@@ -565,7 +565,6 @@ export class NotionToMarkdown {
       case "callout":
         {
           const { id, has_children } = block;
-          let callout_string = "";
 
           if (!has_children) {
             return md.callout(parsedData, block[type].icon);
@@ -577,17 +576,12 @@ export class NotionToMarkdown {
             100,
           );
 
-          // // parse children blocks to md object
-          const callout_children = await this.blocksToMarkdown(
-            callout_children_object,
+          const children = await this.blocksToMarkdown(callout_children_object);
+          const { parent = "" } = this.toMarkdownString(children);
+          parsedData = md.callout(
+            `${parsedData}\n${parent}`.trim(),
+            block[type].icon,
           );
-
-          callout_string += `${parsedData}\n`;
-          callout_children.map((child) => {
-            callout_string += `${child.parent}\n\n`;
-          });
-
-          parsedData = md.callout(callout_string.trim(), block[type].icon);
         }
         break;
 
