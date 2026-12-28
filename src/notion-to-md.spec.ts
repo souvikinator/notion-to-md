@@ -340,3 +340,33 @@ describe("Emphasis next to other text (issue #174)", () => {
     expect(await convert(...richText)).toBe(expected);
   });
 });
+
+describe("table rows with an async custom transformer", () => {
+  test("keeps the row order when the header row finishes last", async () => {
+    const row = (text: string) => ({
+      type: "table_row",
+      table_row: { cells: [[{ plain_text: text }]] },
+    });
+    const n2m = new NotionToMarkdown({
+      notionClient: {
+        blocks: {
+          children: {
+            list: async () => ({
+              results: [row("Name"), row("Anna"), row("Omid")],
+              next_cursor: null,
+            }),
+          },
+        },
+      } as any,
+    });
+    n2m.setCustomTransformer("paragraph", async (block: any) => {
+      const text = block.paragraph.rich_text[0].plain_text;
+      await new Promise((resolve) => setTimeout(resolve, text === "Name" ? 20 : 0));
+      return text;
+    });
+
+    const md = await n2m.blockToMarkdown({ id: "t", type: "table", has_children: true } as any);
+
+    expect(md.trim()).toBe("| Name |\n| ---- |\n| Anna |\n| Omid |");
+  });
+});
