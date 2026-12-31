@@ -235,6 +235,13 @@ ${children || ""}
 </details>\n\n`;
 };
 
+// A pipe ends the cell even inside code or a URL, unless a backslash escapes it.
+// See https://github.github.com/gfm/#example-200
+const escapeCellPipes = (cell: string) =>
+  cell.replace(/(\\*)\|/g, (match, slashes: string) =>
+    slashes.length % 2 === 1 ? match : `${slashes}\\|`,
+  );
+
 export const table = (cells: string[][]) => {
-  return markdownTable(cells);
+  return markdownTable(cells.map((row) => row.map(escapeCellPipes)));
 };
