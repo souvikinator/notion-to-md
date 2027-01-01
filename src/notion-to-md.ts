@@ -432,9 +432,9 @@ export class NotionToMarkdown {
         let tableArr: string[][] = [];
         if (has_children) {
           const tableRows = await getBlockChildren(this.notionClient, id, 100);
-          let rowsPromise = tableRows?.map(async (row) => {
+          const rowsPromise = tableRows?.map(async (row) => {
             const { type } = row as any;
-            if (type !== 'table_row') return
+            if (type !== 'table_row') return null;
             const cells = (row as any).table_row["cells"];
 
             /**
@@ -450,10 +450,12 @@ export class NotionToMarkdown {
                 } as ListBlockChildrenResponseResult),
             );
 
-            const cellStringArr = (await Promise.all(cellStringPromise)).map((s) => s.replace(/\n/g, '<br>'));
-            tableArr.push(cellStringArr);
+            return (await Promise.all(cellStringPromise)).map((s) => s.replace(/\n/g, '<br>'));
           });
-          await Promise.all(rowsPromise || []);
+          // Promise.all keeps the row order, whichever row finishes first
+          tableArr = (await Promise.all(rowsPromise || [])).filter(
+            (row): row is string[] => row !== null,
+          );
         }
         return md.table(tableArr);
       }
